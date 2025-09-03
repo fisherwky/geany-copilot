@@ -18,6 +18,7 @@ When asked to perform a task:
 - Focus on the task. No comments, or formatting.
 ]],
   ["replace-selection"] = true,
+  ["model"] = "gpt-4o", -- Added model setting
 }
  
 do
@@ -83,7 +84,7 @@ end
 -- Returns a string containing information about the programming language.
 function _L.getFileInfo()
   local info = geany.fileinfo()
-  return ("Programming language: %s."):format(info.desc)
+  return ("Programming language: %%s."):format(info.desc)
 end
 
 function _L.pushPrompt(prompt, callback)
@@ -91,7 +92,7 @@ function _L.pushPrompt(prompt, callback)
   local fh = io.open(filepath, "w")
   local fileinfo = _L.getFileInfo()
   local query = {
-    model = "gpt-4o-mini-2024-07-18",
+    model = _L.setting("model"), -- Use model from settings
     temperature = 0,
     max_tokens = 1024,
     messages = {
@@ -119,7 +120,7 @@ function _L.llmInvoke(prompt)
   local api_key = _L.setting("oai-api-key")
   if base_url and api_key then
     _L.pushPrompt(prompt, function (prompt_filepath)
-      local command = ([[curl -s --url %s/v1/chat/completions --header "Content-Type: application/json" --header "Authorization: Bearer %s" --data-binary @%s]]):format(base_url, api_key, prompt_filepath)
+      local command = ([[curl -s --url %%s/v1/chat/completions --header "Content-Type: application/json" --header "Authorization: Bearer %%s" --data-binary @%%s]]):format(base_url, api_key, prompt_filepath)
       local handle = io.popen(command)
       response = handle:read("*a") -- capture response
       handle:close()
@@ -137,9 +138,10 @@ function _L.settingsDialog()
   dlg:heading("OpenAI API")
   dlg:text("oai-base-url", _L.setting("oai-base-url"), "Base URL:")
   dlg:password("oai-api-key", _L.setting("oai-api-key"), "API key:")
-  dlg:heading("System prompt")
+  dlg:text("model", _L.setting("model"), "Model:") -- Added model input
+dlg:heading("System prompt")
   dlg:textarea("system-prompt", _L.setting("system-prompt"))
-  dlg:heading("Editor")
+dlg:heading("Editor")
   dlg:checkbox("replace-selection", _L.setting("replace-selection"), "Replace selection with accepted recommendation")
 
   local button, results = dlg:run()
@@ -148,7 +150,8 @@ function _L.settingsDialog()
     _L.setting(function (t)
       t["oai-base-url"] = results["oai-base-url"]
       t["oai-api-key"] = results["oai-api-key"]
-      t["system-prompt"] = results["system-prompt"]
+      t["model"] = results["model"] -- Save model
+t["system-prompt"] = results["system-prompt"]
       t["replace-selection"] = results["replace-selection"]
     end)
   end
@@ -193,7 +196,7 @@ end
 function _L.copilotDialog(context, choices)
   local dlg = dialog.new("Geany Copilot", {"_Accept", "_Reject", "_Settings"})
 
-  dlg:label(("Original:\n\n%s\n"):format(context))
+  dlg:label(("Original:\n\n%%s\n"):format(context))
 
   dlg:label("Recommendations:")
   for k, v in pairs(choices or {}) do
